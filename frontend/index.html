@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlashStream Mission Control | AWS Serverless E-Commerce Monitor</title>
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2f;
+      --panel-2: #17213b;
+      --border: #253459;
+      --text: #e6edf7;
+      --muted: #8ea0c2;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #132043 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 24px;
+      background: rgba(11, 16, 32, 0.92);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+    .brand h1 { font-size: 1.18rem; letter-spacing: 0.3px; }
+    .brand p { font-size: 0.78rem; color: var(--muted); }
+    .header-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.paused { background: var(--amber); box-shadow: none; }
+    .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .admin-box { display: flex; align-items: center; gap: 6px; }
+    input[type="password"] {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      width: 175px;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); background: #1e2d52; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #0284c7; border-color: #38bdf8; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-spike { background: #b45309; border-color: var(--amber); }
+    .btn-spike:hover { background: #92400e; }
+    .btn-danger { background: #991b1b; border-color: var(--red); }
+    .btn-danger:hover { background: #7f1d1d; }
+    .btn-purple { background: #5b21b6; border-color: var(--purple); }
+    .btn-purple:hover { background: #4c1d95; }
+
+    main { max-width: 1420px; margin: 0 auto; padding: 20px 24px 48px; display: grid; gap: 18px; }
+    .toast {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    .toast.show { display: block; }
+    .toast.ok { border-color: var(--green); color: #bbf7d0; }
+    .toast.bad { border-color: var(--red); color: #fecaca; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi .label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi .val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
+    .kpi .sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-head h2 { font-size: 0.98rem; font-weight: 700; letter-spacing: 0.2px; }
+    .card-head span { font-size: 0.76rem; color: var(--muted); }
+
+    /* Architecture Flow Map */
+    .flow-wrap { display: grid; gap: 12px; }
+    .flow-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(150px, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+    @media (max-width: 960px) { .flow-row { grid-template-columns: 1fr; } }
+    .node {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 12px;
+      position: relative;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .node.active { border-color: var(--accent); box-shadow: 0 0 14px rgba(56, 189, 248, 0.25); }
+    .node.warn { border-color: var(--amber); box-shadow: 0 0 14px rgba(245, 158, 11, 0.28); }
+    .node.alert { border-color: var(--red); box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); }
+    .node .tag { font-size: 0.67rem; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+    .node .title { font-size: 0.86rem; font-weight: 700; margin: 2px 0 4px; }
+    .node .stat { font-size: 0.76rem; color: var(--muted); font-family: Consolas, monospace; }
+
+    .two-col { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+    @media (max-width: 1020px) { .two-col { grid-template-columns: 1fr; } }
+
+    /* Chaos Bar */
+    .chaos-bar { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+
+    /* Inventory Cards */
+    .inv-grid { display: grid; gap: 12px; }
+    .sku-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+    }
+    .sku-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .sku-name { font-weight: 700; font-size: 0.9rem; }
+    .sku-code { font-size: 0.74rem; color: var(--muted); font-family: Consolas, monospace; }
+    .bar-track { height: 9px; background: #0c1326; border-radius: 999px; overflow: hidden; margin: 9px 0 6px; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #0ea5e9, #22c55e); transition: width 0.4s ease; }
+    .bar-fill.low { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+    .sku-meta { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); }
+
+    /* Badges & Tables */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .b-CONFIRMED { background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .b-REJECTED_OUT_OF_STOCK { background: rgba(245, 158, 11, 0.16); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .b-DUPLICATE_IGNORED { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.4); }
+    .b-FAILED_RETRYING { background: rgba(239, 68, 68, 0.18); color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .b-QUEUED { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .b-SOLDOUT { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid var(--red); }
+
+    .table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #1e2a47; }
+    th { background: #10182d; color: var(--muted); position: sticky; top: 0; font-size: 0.72rem; text-transform: uppercase; }
+    tr:hover td { background: rgba(56, 189, 248, 0.05); }
+    .mono { font-family: Consolas, monospace; font-size: 0.75rem; }
+
+    /* Athena BI */
+    .sql-box {
+      background: #0a0f1d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: Consolas, monospace;
+      font-size: 0.76rem;
+      color: #93c5fd;
+      margin: 10px 0;
+      overflow-x: auto;
+    }
+    .chart-bars { display: grid; gap: 8px; margin: 12px 0; }
+    .chart-row { display: grid; grid-template-columns: 165px 1fr 70px; gap: 10px; align-items: center; font-size: 0.78rem; }
+    .chart-bar-bg { height: 14px; background: #0b1224; border-radius: 4px; overflow: hidden; }
+    .chart-bar-fg { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); border-radius: 4px; }
+
+    pre.dlq-pre {
+      background: #0a0f1d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.74rem;
+      color: #fecaca;
+      max-height: 200px;
+      overflow: auto;
+      margin-top: 10px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>FlashStream Mission Control</h1>
+      <p>Serverless Event-Driven Architecture for E-Commerce Traffic Spikes (ap-south-1)</p>
+    </div>
+    <div class="header-controls">
+      <div class="pill">
+        <span id="liveDot" class="dot"></span>
+        <span id="pollStatus">Live 2s Polling</span>
+        <span id="lastUpdated" style="color:var(--muted)">--:--:--</span>
+      </div>
+      <button id="togglePollBtn" onclick="togglePolling()">Pause</button>
+      <div class="admin-box">
+        <input id="passcodeInput" type="password" placeholder="Admin passcode..." />
+        <button id="unlockBtn" class="btn-primary" onclick="toggleAdmin()">Unlock</button>
+        <span id="adminBadge" class="pill" style="color:var(--muted)">Read-Only</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="toast" class="toast"></div>
+
+    <!-- Top KPI Strip -->
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="label">Confirmed Orders</div>
+        <div id="kpiConfirmed" class="val" style="color:var(--green)">0</div>
+        <div id="kpiTotal" class="sub">0 total processed</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Stockout Rejections</div>
+        <div id="kpiRejected" class="val" style="color:var(--amber)">0</div>
+        <div class="sub">Zero overselling enforced</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Flash-Sale Revenue</div>
+        <div id="kpiRevenue" class="val" style="color:var(--accent)">&#8377;0</div>
+        <div class="sub">Atomic DynamoDB ledger</div>
+      </div>
+      <div class="kpi">
+        <div class="label">DLQ Quarantined</div>
+        <div id="kpiDlq" class="val">0</div>
+        <div class="sub">After 3 SQS retries</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Lambda Avg Duration</div>
+        <div id="kpiLatency" class="val">0 ms</div>
+        <div id="kpiInvocations" class="sub">0 invocations (15m)</div>
+      </div>
+      <div class="kpi">
+        <div class="label">S3 Data Lake Batches</div>
+        <div id="kpiDatalake" class="val">0</div>
+        <div id="kpiDatalakeKb" class="sub">0 KB NDJSON archived</div>
+      </div>
+    </section>
+
+    <!-- Panel 1: Live Architecture Flow Map -->
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Live Event-Flow Architecture Telemetry</h2>
+        <span id="apiDisplay" class="mono"></span>
+      </div>
+      <div class="flow-wrap">
+        <div class="flow-row">
+          <div id="nodeApi" class="node active">
+            <div class="tag">Layer 2 &bull; Ingestion</div>
+            <div class="title">API Gateway (HTTP)</div>
+            <div class="stat">Rate Cap: 200 req/s<br/>Burst: 500 req</div>
+          </div>
+          <div id="nodeOrdersQ" class="node">
+            <div class="tag">Layer 3 &bull; Buffer</div>
+            <div class="title">SQS orders-queue</div>
+            <div id="statOrdersQ" class="stat">Visible: 0 | In-Flight: 0</div>
+          </div>
+          <div id="nodeOrderLambda" class="node">
+            <div class="tag">Layer 4 &bull; Compute</div>
+            <div class="title">Lambda order-processor</div>
+            <div id="statOrderLambda" class="stat">15m Calls: 0 | Err: 0<br/>Max Concurrency: 5</div>
+          </div>
+          <div id="nodeDynamo" class="node">
+            <div class="tag">Layer 5 &bull; ACID State</div>
+            <div class="title">DynamoDB + EventBridge</div>
+            <div id="statDynamo" class="stat">Conditional Writes<br/>SNS Stockout Fan-Out</div>
+          </div>
+          <div id="nodeDlq" class="node">
+            <div class="tag">Fault Isolation</div>
+            <div class="title">SQS orders-dlq</div>
+            <div id="statDlq" class="stat">Quarantined: 0<br/>Redrive after 3 tries</div>
+          </div>
+        </div>
+        <div class="flow-row">
+          <div class="node">
+            <div class="tag">Layer 1 &bull; Edge UI</div>
+            <div class="title">CloudFront + Private S3</div>
+            <div class="stat">HTTPS OAC SigV4<br/>2s HTTP Polling</div>
+          </div>
+          <div id="nodeClickQ" class="node">
+            <div class="tag">Layer 3 &bull; Analytics Buffer</div>
+            <div class="title">SQS clickstream-queue</div>
+            <div id="statClickQ" class="stat">Visible: 0 | In-Flight: 0</div>
+          </div>
+          <div id="nodeArchiver" class="node">
+            <div class="tag">Layer 4 &bull; Micro-Batch</div>
+            <div class="title">Lambda archiver (10s)</div>
+            <div id="statArchiver" class="stat">15m Batches: 0<br/>Up to 100 events/file</div>
+          </div>
+          <div id="nodeS3" class="node">
+            <div class="tag">Layer 6 &bull; Data Lake</div>
+            <div class="title">Amazon S3 (NDJSON)</div>
+            <div id="statS3" class="stat">Files: 0 | 0 KB<br/>Partitioned by dt=YYYY-MM-DD</div>
+          </div>
+          <div class="node">
+            <div class="tag">Layer 6 &bull; SQL BI</div>
+            <div class="title">Glue + Amazon Athena</div>
+            <div class="stat">Partition Projection<br/>100 MB Scan Cap</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 2: Chaos & Traffic Controller -->
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Flash-Sale Chaos &amp; Traffic Controller (Admin Passcode Protected)</h2>
+        <span>Unlock with your X-Admin-Passcode in the top bar (or test 401 protection while locked)</span>
+      </div>
+      <div class="chaos-bar">
+        <button class="btn-primary" onclick="triggerSim('normal')">Normal Load (12 clicks + 5 orders)</button>
+        <button class="btn-spike" onclick="triggerSim('flash_sale')">Flash Sale Spike (45 clicks + 65 orders)</button>
+        <button class="btn-danger" onclick="triggerSim('poison_pill')">Inject Poison-Pill (3 valid + 3 failing)</button>
+        <button class="btn-purple" onclick="triggerSim('duplicate_test')">Idempotency Burst (5x same order_id)</button>
+        <button onclick="inspectDlq()">Inspect DLQ Payloads</button>
+        <button style="margin-left:auto" onclick="resetDemo()">Reset Stock &amp; Clear Traces</button>
+      </div>
+      <pre id="dlqPre" class="dlq-pre"></pre>
+    </section>
+
+    <!-- Panels 3 & 4: Inventory + Live Order Traces -->
+    <section class="two-col">
+      <div class="card">
+        <div class="card-head">
+          <h2>3. Live Atomic Inventory Countdown</h2>
+          <span>DynamoDB TransactWriteItems guarantees stock &gt;= 0</span>
+        </div>
+        <div id="inventoryGrid" class="inv-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>4. Live Order Trace Ledger</h2>
+          <span id="traceSummary">Showing latest 35 events</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Order ID</th>
+                <th>SKU</th>
+                <th>Status</th>
+                <th>Detail</th>
+              </tr>
+            </thead>
+            <tbody id="tracesBody">
+              <tr><td colspan="5" style="color:var(--muted)">Loading live traces...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 5: On-Demand Athena SQL BI -->
+    <section class="card">
+      <div class="card-head">
+        <h2>5. Serverless S3 Data Lake &amp; Amazon Athena SQL BI</h2>
+        <span id="athenaMeta">Click a query preset to scan S3 directly via Athena</span>
+      </div>
+      <div class="chaos-bar">
+        <button class="btn-primary" onclick="runAthena('funnel')">Query: Conversion Funnel</button>
+        <button class="btn-primary" onclick="runAthena('revenue_by_sku')">Query: Revenue &amp; Stockouts by SKU</button>
+        <button onclick="runAthena('recent_events')">Query: Latest 25 Archived Events</button>
+      </div>
+      <div id="athenaSql" class="sql-box" style="display:none"></div>
+      <div id="athenaChart" class="chart-bars"></div>
+      <div id="athenaTableWrap" class="table-wrap" style="display:none">
+        <table>
+          <thead id="athenaHead"></thead>
+          <tbody id="athenaBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = (window.FLASHSTREAM_CONFIG && window.FLASHSTREAM_CONFIG.apiUrl || "").replace(/\/$/, "");
+    document.getElementById("apiDisplay").textContent = API_URL || "Missing config.js";
+
+    let polling = true;
+    let pollTimer = null;
+    let adminPasscode = sessionStorage.getItem("flashstream_passcode") || "";
+
+    function syncAdminUi() {
+      const badge = document.getElementById("adminBadge");
+      const btn = document.getElementById("unlockBtn");
+      const input = document.getElementById("passcodeInput");
+      if (adminPasscode) {
+        badge.textContent = "Admin Unlocked";
+        badge.style.color = "#86efac";
+        badge.style.borderColor = "#22c55e";
+        btn.textContent = "Lock";
+        input.value = "";
+        input.placeholder = "Unlocked (in session)";
+      } else {
+        badge.textContent = "Read-Only";
+        badge.style.color = "var(--muted)";
+        badge.style.borderColor = "var(--border)";
+        btn.textContent = "Unlock";
+        input.placeholder = "Admin passcode...";
+      }
+    }
+
+    function toggleAdmin() {
+      if (adminPasscode) {
+        adminPasscode = "";
+        sessionStorage.removeItem("flashstream_passcode");
+        showToast("Admin mode locked (Read-Only).", true);
+      } else {
+        const entered = document.getElementById("passcodeInput").value.trim();
+        if (!entered) {
+          showToast("Enter your custom admin passcode first.", false);
+          return;
+        }
+        adminPasscode = entered;
+        sessionStorage.setItem("flashstream_passcode", adminPasscode);
+        showToast("Passcode stored in browser session. Click any controller action to verify against AWS.", true);
+      }
+      syncAdminUi();
+    }
+
+    function showToast(msg, ok) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast show " + (ok ? "ok" : "bad");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.className = "toast"; }, 7000);
+    }
+
+    function formatINR(num) {
+      return "\u20B9" + Number(num || 0).toLocaleString("en-IN");
+    }
+
+    function shortTime(iso) {
+      if (!iso) return "--";
+      const d = new Date(iso);
+      return isNaN(d) ? iso.slice(11, 19) : d.toISOString().slice(11, 19);
+    }
+
+    async function fetchState() {
+      if (!API_URL) return;
+      try {
+        const res = await fetch(API_URL + "/dashboard/state");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        renderState(data);
+        document.getElementById("liveDot").className = polling ? "dot" : "dot paused";
+        document.getElementById("lastUpdated").textContent = new Date().toLocaleTimeString();
+      } catch (err) {
+        document.getElementById("liveDot").className = "dot err";
+        document.getElementById("pollStatus").textContent = "Poll Error: " + err.message;
+      }
+    }
+
+    function renderState(d) {
+      // KPIs
+      const ord = d.orders_summary || {};
+      const q = d.queues || {};
+      const lm = d.lambda_metrics || {};
+      const dl = d.datalake || {};
+      const dlqCount = (q.orders_dlq ? q.orders_dlq.visible : 0);
+
+      document.getElementById("kpiConfirmed").textContent = ord.confirmed || 0;
+      document.getElementById("kpiTotal").textContent = (ord.total || 0) + " total processed";
+      document.getElementById("kpiRejected").textContent = ord.rejected_out_of_stock || 0;
+      document.getElementById("kpiRevenue").textContent = formatINR(ord.total_revenue_inr || 0);
+      document.getElementById("kpiDlq").textContent = dlqCount;
+      document.getElementById("kpiDlq").style.color = dlqCount > 0 ? "var(--red)" : "var(--green)";
+      document.getElementById("kpiLatency").textContent = (lm.order_avg_duration_ms || 0) + " ms";
+      document.getElementById("kpiInvocations").textContent = (lm.order_invocations || 0) + " invocations (15m)";
+      document.getElementById("kpiDatalake").textContent = dl.batch_files || 0;
+      document.getElementById("kpiDatalakeKb").textContent = (dl.total_kb || 0) + " KB NDJSON archived";
+
+      // Architecture Nodes
+      const oqVis = q.orders_queue ? q.orders_queue.visible : 0;
+      const oqInf = q.orders_queue ? q.orders_queue.in_flight : 0;
+      const cqVis = q.clickstream_queue ? q.clickstream_queue.visible : 0;
+      const cqInf = q.clickstream_queue ? q.clickstream_queue.in_flight : 0;
+
+      document.getElementById("statOrdersQ").textContent = "Visible: " + oqVis + " | In-Flight: " + oqInf;
+      document.getElementById("nodeOrdersQ").className = "node" + (oqVis + oqInf > 0 ? " warn" : "");
+
+      document.getElementById("statOrderLambda").innerHTML =
+        "15m Calls: " + (lm.order_invocations || 0) + " | Err: " + (lm.order_errors || 0) + "<br/>Max Concurrency: 5";
+      document.getElementById("nodeOrderLambda").className = "node" + ((lm.order_errors || 0) > 0 ? " warn" : (oqInf > 0 ? " active" : ""));
+
+      document.getElementById("statDlq").innerHTML = "Quarantined: " + dlqCount + "<br/>Redrive after 3 tries";
+      document.getElementById("nodeDlq").className = "node" + (dlqCount > 0 ? " alert" : "");
+
+      document.getElementById("statClickQ").textContent = "Visible: " + cqVis + " | In-Flight: " + cqInf;
+      document.getElementById("nodeClickQ").className = "node" + (cqVis + cqInf > 0 ? " active" : "");
+
+      document.getElementById("statArchiver").innerHTML = "15m Batches: " + (lm.archiver_invocations || 0) + "<br/>Up to 100 events/file";
+      document.getElementById("statS3").innerHTML = "Files: " + (dl.batch_files || 0) + " | " + (dl.total_kb || 0) + " KB<br/>Partitioned by dt";
+
+      // Inventory Cards
+      const invGrid = document.getElementById("inventoryGrid");
+      invGrid.innerHTML = (d.inventory || []).map(item => {
+        const pct = item.initial_stock > 0 ? Math.round((item.stock / item.initial_stock) * 100) : 0;
+        const low = pct <= 25;
+        const soldOutBadge = item.stock === 0
+          ? `<span class="badge b-SOLDOUT">${item.stockout_alerted ? "SOLD OUT &bull; SNS ALERTED" : "SOLD OUT"}</span>`
+          : `<span class="badge b-CONFIRMED">${item.stock} LEFT</span>`;
+        return `
+          <div class="sku-card">
+            <div class="sku-top">
+              <div>
+                <div class="sku-name">${item.name}</div>
+                <div class="sku-code">${item.sku} &bull; ${formatINR(item.price)}</div>
+              </div>
+              ${soldOutBadge}
+            </div>
+            <div class="bar-track"><div class="bar-fill ${low ? "low" : ""}" style="width:${pct}%"></div></div>
+            <div class="sku-meta">
+              <span>Remaining: <strong>${item.stock}</strong> / ${item.initial_stock}</span>
+              <span>Sold: <strong>${item.sold}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Traces Table
+      const counts = d.trace_counts || {};
+      const summaryParts = Object.entries(counts).map(([k, v]) => k + ": " + v);
+      document.getElementById("traceSummary").textContent = summaryParts.length ? summaryParts.join(" | ") : "No traces yet";
+
+      const tbody = document.getElementById("tracesBody");
+      const traces = d.recent_traces || [];
+      if (!traces.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted)">No live traces. Trigger a simulation above!</td></tr>`;
+      } else {
+        tbody.innerHTML = traces.map(t => `
+          <tr>
+            <td class="mono">${shortTime(t.updated_at)}</td>
+            <td class="mono">${t.order_id}</td>
+            <td class="mono">${t.sku}</td>
+            <td><span class="badge b-${t.status}">${t.status}</span></td>
+            <td style="color:var(--muted)">${t.detail}</td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    async function adminRequest(path, method, bodyObj) {
+      const headers = { "Content-Type": "application/json" };
+      if (adminPasscode) headers["X-Admin-Passcode"] = adminPasscode;
+      const opts = { method, headers };
+      if (bodyObj) opts.body = JSON.stringify(bodyObj);
+      const res = await fetch(API_URL + path, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error("HTTP " + res.status + ": " + (data.error || "Request rejected"));
+      }
+      return data;
+    }
+
+    async function triggerSim(mode) {
+      try {
+        showToast("Dispatching '" + mode + "' workload to API Gateway -> SQS...", true);
+        const data = await adminRequest("/admin/simulate", "POST", { mode });
+        showToast(
+          "Enqueued '" + data.mode + "' -> " + data.orders_enqueued + " orders + " + data.clickstream_enqueued + " clickstream events.",
+          true
+        );
+        fetchState();
+      } catch (err) {
+        showToast("Blocked: " + err.message, false);
+      }
+    }
+
+    async function inspectDlq() {
+      const pre = document.getElementById("dlqPre");
+      try {
+        const data = await adminRequest("/admin/dlq", "GET");
+        pre.style.display = "block";
+        pre.textContent = data.count === 0
+          ? "DLQ is currently empty (0 quarantined messages). Note: poison-pill messages move to DLQ after 3 retries (~3 minutes)."
+          : JSON.stringify(data.messages, null, 2);
+        showToast("Inspected DLQ: " + data.count + " message(s) visible.", true);
+      } catch (err) {
+        showToast("DLQ Inspect blocked: " + err.message, false);
+      }
+    }
+
+    async function resetDemo() {
+      try {
+        showToast("Resetting DynamoDB inventory, clearing traces, and draining DLQ...", true);
+        const data = await adminRequest("/admin/reset", "POST", {});
+        document.getElementById("dlqPre").style.display = "none";
+        showToast(
+          "Reset complete: " + data.inventory_restored + " SKUs restored, " +
+          data.orders_cleared + " orders cleared, " + data.dlq_drained + " DLQ msgs drained.",
+          true
+        );
+        fetchState();
+      } catch (err) {
+        showToast("Reset blocked: " + err.message, false);
+      }
+    }
+
+    async function runAthena(preset) {
+      const meta = document.getElementById("athenaMeta");
+      const sqlEl = document.getElementById("athenaSql");
+      const chartEl = document.getElementById("athenaChart");
+      const tableWrap = document.getElementById("athenaTableWrap");
+      meta.textContent = "Executing live Amazon Athena SQL query over S3 Data Lake...";
+      try {
+        const res = await fetch(API_URL + "/analytics/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ preset })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+
+        meta.textContent = "Query " + data.query_id.slice(0, 8) + " succeeded in " +
+          data.execution_time_ms + " ms | Scanned: " + ((data.bytes_scanned || 0) / 1024).toFixed(2) + " KB";
+        sqlEl.style.display = "block";
+        sqlEl.textContent = data.sql;
+
+        // Render quick horizontal chart for funnel or revenue_by_sku
+        chartEl.innerHTML = "";
+        if ((preset === "funnel" || preset === "revenue_by_sku") && data.rows.length) {
+          const valIdx = preset === "funnel" ? 1 : data.columns.length - 1;
+          const nums = data.rows.map(r => parseFloat(r[valIdx]) || 0);
+          const maxVal = Math.max(...nums, 1);
+          chartEl.innerHTML = data.rows.map((r, i) => {
+            const pct = Math.max(4, Math.round((nums[i] / maxVal) * 100));
+            const displayVal = preset === "revenue_by_sku" ? formatINR(nums[i]) : nums[i];
+            return `
+              <div class="chart-row">
+                <span class="mono">${r[0]}</span>
+                <div class="chart-bar-bg"><div class="chart-bar-fg" style="width:${pct}%"></div></div>
+                <span class="mono" style="text-align:right">${displayVal}</span>
+              </div>
+            `;
+          }).join("");
+        }
+
+        tableWrap.style.display = "block";
+        document.getElementById("athenaHead").innerHTML =
+          "<tr>" + data.columns.map(c => "<th>" + c + "</th>").join("") + "</tr>";
+        document.getElementById("athenaBody").innerHTML = data.rows.length
+          ? data.rows.map(r => "<tr>" + r.map(v => "<td class='mono'>" + v + "</td>").join("") + "</tr>").join("")
+          : "<tr><td colspan='" + data.columns.length + "' style='color:var(--muted)'>No rows returned yet (wait ~15s after events for S3 micro-batching).</td></tr>";
+      } catch (err) {
+        meta.textContent = "Athena error: " + err.message;
+      }
+    }
+
+    function togglePolling() {
+      polling = !polling;
+      document.getElementById("togglePollBtn").textContent = polling ? "Pause" : "Resume";
+      document.getElementById("pollStatus").textContent = polling ? "Live 2s Polling" : "Polling Paused";
+      document.getElementById("liveDot").className = polling ? "dot" : "dot paused";
+      if (polling) {
+        fetchState();
+        pollTimer = setInterval(fetchState, 2000);
+      } else {
+        clearInterval(pollTimer);
+      }
+    }
+
+    syncAdminUi();
+    fetchState();
+    pollTimer = setInterval(fetchState, 2000);
+  </script>
+</body>
+</html>

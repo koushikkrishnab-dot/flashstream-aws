@@ -1,0 +1,18 @@
+# Terraform local files & secrets
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+crash.log
+override.tf
+override.tf.json
+
+# Build artifacts & Python cache
+builds/
+__pycache__/
+*.pyc
+.venv/
+.env
+*.csv
+test_*.json

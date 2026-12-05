@@ -1,0 +1,4 @@
+aws_region     = "ap-south-1"
+project_name   = "flashstream"
+admin_passcode = "replace-with-your-secret-passcode"
+alert_email    = "you@example.com"
